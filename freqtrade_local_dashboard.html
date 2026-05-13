@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Freqtrade 本地交易看板</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel2: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+      --blue: #38bdf8;
+      --border: #374151;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #1e293b, var(--bg));
+      color: var(--text);
+    }
+    header {
+      padding: 28px 32px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    h1 { margin: 0; font-size: 28px; }
+    .subtitle { color: var(--muted); margin-top: 6px; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    button, label.upload {
+      border: 1px solid var(--border);
+      background: #0b1220;
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button:hover, label.upload:hover { border-color: var(--blue); }
+    input[type="file"] { display: none; }
+    main { padding: 0 32px 32px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(160px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(31,41,55,.98), rgba(17,24,39,.98));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.22);
+    }
+    .metric-label { color: var(--muted); font-size: 13px; }
+    .metric-value { font-size: 26px; margin-top: 8px; font-weight: 700; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+    .warning { color: var(--yellow); }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 16px;
+    }
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+    .section-title h2 { margin: 0; font-size: 18px; }
+    .hint { color: var(--muted); font-size: 13px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 11px 8px;
+      text-align: left;
+      border-bottom: 1px solid rgba(55,65,81,.7);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 500; }
+    .pill {
+      display: inline-flex;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: #0b1220;
+    }
+    .status-open { color: var(--blue); }
+    .status-win { color: var(--green); }
+    .status-loss { color: var(--red); }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+    }
+    .footer-note {
+      color: var(--muted);
+      margin-top: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .layout, .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      header, main { padding-left: 16px; padding-right: 16px; }
+      .grid { grid-template-columns: 1fr; }
+      table { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Freqtrade 本地交易看板</h1>
+      <div class="subtitle">用于查看策略收益、持仓、交易记录和权益曲线。默认使用演示数据，可导入 JSON 替换。</div>
+    </div>
+    <div class="actions">
+      <label class="upload">导入 JSON<input id="fileInput" type="file" accept="application/json,.json" /></label>
+      <button onclick="loadSampleData()">恢复演示数据</button>
+      <button onclick="downloadTemplate()">下载数据模板</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="grid">
+      <div class="card"><div class="metric-label">总权益</div><div id="equity" class="metric-value">--</div></div>
+      <div class="card"><div class="metric-label">总收益率</div><div id="totalReturn" class="metric-value">--</div></div>
+      <div class="card"><div class="metric-label">最大回撤</div><div id="maxDrawdown" class="metric-value warning">--</div></div>
+      <div class="card"><div class="metric-label">胜率</div><div id="winRate" class="metric-value">--</div></div>
+    </section>
+
+    <section class="layout">
+      <div class="card">
+        <div class="section-title"><h2>权益曲线</h2><span class="hint">equityCurve</span></div>
+        <canvas id="equityChart" height="140"></canvas>
+      </div>
+      <div class="card">
+        <div class="section-title"><h2>交易对收益分布</h2><span class="hint">按 pair 汇总</span></div>
+        <canvas id="pairChart" height="180"></canvas>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <div class="section-title"><h2>当前持仓</h2><span class="hint">openTrades</span></div>
+        <div style="overflow:auto"><table id="openTradesTable"></table></div>
+      </div>
+      <div class="card">
+        <div class="section-title"><h2>最近交易</h2><span class="hint">closedTrades</span></div>
+        <div style="overflow:auto"><table id="closedTradesTable"></table></div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:16px">
+      <div class="section-title"><h2>JSON 数据输入</h2><span class="hint">可直接粘贴后点击应用</span></div>
+      <textarea id="jsonInput"></textarea>
+      <div class="actions" style="margin-top:10px"><button onclick="applyJsonText()">应用 JSON</button></div>
+      <div class="footer-note">说明：这是本地静态看板，不连接交易所，也不保存任何数据。你可以把 Freqtrade API、交易导出、回测结果或自己整理的数据转换成模板格式后导入。</div>
+    </section>
+  </main>
+
+  <script>
+    let equityChart;
+    let pairChart;
+
+    const sampleData = {
+      botName: "AggressiveScalpPullback",
+      currency: "USDT",
+      initialBalance: 10000,
+      equityCurve: [
+        { time: "2026-05-01 00:00", equity: 10000 },
+        { time: "2026-05-01 06:00", equity: 10080 },
+        { time: "2026-05-01 12:00", equity: 9950 },
+        { time: "2026-05-01 18:00", equity: 10120 },
+        { time: "2026-05-02 00:00", equity: 10240 },
+        { time: "2026-05-02 06:00", equity: 10110 },
+        { time: "2026-05-02 12:00", equity: 10320 },
+        { time: "2026-05-02 18:00", equity: 10410 }
+      ],
+      openTrades: [
+        { pair: "BTC/USDT", entry: 64200, current: 64840, profitPct: 1.0, stake: 1500, age: "42m" },
+        { pair: "SOL/USDT", entry: 146.2, current: 144.9, profitPct: -0.89, stake: 900, age: "18m" }
+      ],
+      closedTrades: [
+        { time: "2026-05-02 17:45", pair: "ETH/USDT", profitPct: 1.42, profit: 21.3, duration: "35m" },
+        { time: "2026-05-02 16:20", pair: "BTC/USDT", profitPct: -0.72, profit: -10.8, duration: "20m" },
+        { time: "2026-05-02 15:05", pair: "SOL/USDT", profitPct: 2.05, profit: 18.45, duration: "50m" },
+        { time: "2026-05-02 13:10", pair: "BNB/USDT", profitPct: 0.66, profit: 6.6, duration: "15m" }
+      ]
+    };
+
+    function formatMoney(value, currency) {
+      return `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${currency || "USDT"}`;
+    }
+
+    function formatPct(value) {
+      const sign = value > 0 ? "+" : "";
+      return `${sign}${Number(value).toFixed(2)}%`;
+    }
+
+    function getMaxDrawdown(curve) {
+      let peak = -Infinity;
+      let maxDd = 0;
+      for (const point of curve) {
+        peak = Math.max(peak, point.equity);
+        const dd = ((point.equity - peak) / peak) * 100;
+        maxDd = Math.min(maxDd, dd);
+      }
+      return maxDd;
+    }
+
+    function getPairSummary(closedTrades) {
+      const map = {};
+      for (const trade of closedTrades) {
+        map[trade.pair] = (map[trade.pair] || 0) + Number(trade.profit || 0);
+      }
+      return map;
+    }
+
+    function renderDashboard(data) {
+      const currency = data.currency || "USDT";
+      const curve = data.equityCurve || [];
+      const closed = data.closedTrades || [];
+      const open = data.openTrades || [];
+      const latestEquity = curve.length ? curve[curve.length - 1].equity : data.initialBalance || 0;
+      const initial = data.initialBalance || (curve.length ? curve[0].equity : latestEquity);
+      const totalReturn = initial ? ((latestEquity - initial) / initial) * 100 : 0;
+      const wins = closed.filter(t => Number(t.profitPct) > 0).length;
+      const winRate = closed.length ? (wins / closed.length) * 100 : 0;
+      const maxDd = curve.length ? getMaxDrawdown(curve) : 0;
+
+      document.getElementById("equity").textContent = formatMoney(latestEquity, currency);
+      const totalReturnEl = document.getElementById("totalReturn");
+      totalReturnEl.textContent = formatPct(totalReturn);
+      totalReturnEl.className = "metric-value " + (totalReturn >= 0 ? "positive" : "negative");
+      document.getElementById("maxDrawdown").textContent = formatPct(maxDd);
+      document.getElementById("winRate").textContent = `${winRate.toFixed(1)}%`;
+
+      renderEquityChart(curve);
+      renderPairChart(getPairSummary(closed));
+      renderOpenTrades(open);
+      renderClosedTrades(closed);
+      document.getElementById("jsonInput").value = JSON.stringify(data, null, 2);
+    }
+
+    function renderEquityChart(curve) {
+      if (equityChart) equityChart.destroy();
+      equityChart = new Chart(document.getElementById("equityChart"), {
+        type: "line",
+        data: {
+          labels: curve.map(p => p.time),
+          datasets: [{
+            label: "Equity",
+            data: curve.map(p => p.equity),
+            borderColor: "#38bdf8",
+            backgroundColor: "rgba(56,189,248,.12)",
+            fill: true,
+            tension: .35,
+            pointRadius: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: "#e5e7eb" } } },
+          scales: {
+            x: { ticks: { color: "#9ca3af", maxTicksLimit: 6 }, grid: { color: "rgba(55,65,81,.35)" } },
+            y: { ticks: { color: "#9ca3af" }, grid: { color: "rgba(55,65,81,.35)" } }
+          }
+        }
+      });
+    }
+
+    function renderPairChart(summary) {
+      if (pairChart) pairChart.destroy();
+      const labels = Object.keys(summary);
+      const values = Object.values(summary);
+      pairChart = new Chart(document.getElementById("pairChart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Profit",
+            data: values,
+            backgroundColor: values.map(v => v >= 0 ? "rgba(34,197,94,.75)" : "rgba(239,68,68,.75)")
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: "#e5e7eb" } } },
+          scales: {
+            x: { ticks: { color: "#9ca3af" }, grid: { color: "rgba(55,65,81,.35)" } },
+            y: { ticks: { color: "#9ca3af" }, grid: { color: "rgba(55,65,81,.35)" } }
+          }
+        }
+      });
+    }
+
+    function renderOpenTrades(trades) {
+      const rows = trades.map(t => `
+        <tr>
+          <td>${t.pair}</td>
+          <td>${t.entry}</td>
+          <td>${t.current}</td>
+          <td class="${Number(t.profitPct) >= 0 ? "positive" : "negative"}">${formatPct(t.profitPct)}</td>
+          <td>${t.stake}</td>
+          <td><span class="pill status-open">${t.age}</span></td>
+        </tr>`).join("");
+      document.getElementById("openTradesTable").innerHTML = `<thead><tr><th>交易对</th><th>入场</th><th>当前</th><th>浮盈亏</th><th>仓位</th><th>持仓</th></tr></thead><tbody>${rows || "<tr><td colspan='6'>暂无持仓</td></tr>"}</tbody>`;
+    }
+
+    function renderClosedTrades(trades) {
+      const rows = trades.slice().reverse().map(t => `
+        <tr>
+          <td>${t.time}</td>
+          <td>${t.pair}</td>
+          <td class="${Number(t.profitPct) >= 0 ? "positive" : "negative"}">${formatPct(t.profitPct)}</td>
+          <td class="${Number(t.profit) >= 0 ? "positive" : "negative"}">${t.profit}</td>
+          <td><span class="pill ${Number(t.profit) >= 0 ? "status-win" : "status-loss"}">${t.duration}</span></td>
+        </tr>`).join("");
+      document.getElementById("closedTradesTable").innerHTML = `<thead><tr><th>时间</th><th>交易对</th><th>收益率</th><th>收益</th><th>时长</th></tr></thead><tbody>${rows || "<tr><td colspan='5'>暂无交易</td></tr>"}</tbody>`;
+    }
+
+    function applyJsonText() {
+      try {
+        const data = JSON.parse(document.getElementById("jsonInput").value);
+        renderDashboard(data);
+      } catch (error) {
+        alert("JSON 格式错误：" + error.message);
+      }
+    }
+
+    function loadSampleData() {
+      renderDashboard(sampleData);
+    }
+
+    function downloadTemplate() {
+      const blob = new Blob([JSON.stringify(sampleData, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "freqtrade_dashboard_template.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("fileInput").addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          renderDashboard(JSON.parse(reader.result));
+        } catch (error) {
+          alert("JSON 文件格式错误：" + error.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    loadSampleData();
+  </script>
+</body>
+</html>

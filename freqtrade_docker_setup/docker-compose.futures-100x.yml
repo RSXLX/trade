@@ -1,0 +1,14 @@
+services:
+  freqtrade:
+    image: freqtradeorg/freqtrade:stable
+    container_name: freqtrade-ui-bot-futures-100x
+    restart: unless-stopped
+    volumes:
+      - ./user_data:/freqtrade/user_data
+    ports:
+      - "127.0.0.1:8080:8080"
+    command: >
+      trade
+      --config /freqtrade/user_data/config_futures_100x_dryrun.json
+      --strategy FVG_5R_LeverageSim
+      --logfile /freqtrade/user_data/logs/freqtrade_futures_100x.log

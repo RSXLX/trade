@@ -1,0 +1,8 @@
+user_data/config*.json
+!user_data/config*.example.json
+user_data/*.sqlite
+user_data/*.sqlite-*
+user_data/logs/
+user_data/backtest_results/
+user_data/backtest_reports/
+user_data/data/

@@ -1,0 +1,28 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Local assistant/tooling state
+.ccb/
+.claude/
+.serena/
+
+# Local secrets and environment files
+.env
+.env.*
+*.pem
+id_rsa*
+
+# Freqtrade local runtime data and private config
+freqtrade_docker_setup/user_data/config*.json
+!freqtrade_docker_setup/user_data/config*.example.json
+freqtrade_docker_setup/user_data/*.sqlite
+freqtrade_docker_setup/user_data/*.sqlite-*
+freqtrade_docker_setup/user_data/logs/
+freqtrade_docker_setup/user_data/backtest_results/
+freqtrade_docker_setup/user_data/backtest_reports/
+freqtrade_docker_setup/user_data/data/
+freqtrade_docker_setup/user_data/logs/

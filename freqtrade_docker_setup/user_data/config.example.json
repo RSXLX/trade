@@ -1,0 +1,84 @@
+{
+  "$schema": "https://schema.freqtrade.io/schema.json",
+  "bot_name": "AggressiveScalpPullbackBot",
+  "initial_state": "running",
+  "dry_run": true,
+  "dry_run_wallet": 10000,
+  "trading_mode": "spot",
+  "margin_mode": "",
+  "timeframe": "5m",
+  "max_open_trades": 3,
+  "stake_currency": "USDT",
+  "stake_amount": 100,
+  "tradable_balance_ratio": 0.95,
+  "fiat_display_currency": "USD",
+  "cancel_open_orders_on_exit": false,
+  "process_only_new_candles": true,
+  "unfilledtimeout": {
+    "entry": 10,
+    "exit": 10,
+    "exit_timeout_count": 0,
+    "unit": "minutes"
+  },
+  "entry_pricing": {
+    "price_side": "same",
+    "use_order_book": true,
+    "order_book_top": 1,
+    "price_last_balance": 0.0,
+    "check_depth_of_market": {
+      "enabled": false,
+      "bids_to_ask_delta": 1
+    }
+  },
+  "exit_pricing": {
+    "price_side": "same",
+    "use_order_book": true,
+    "order_book_top": 1
+  },
+  "exchange": {
+    "name": "binance",
+    "key": "YOUR_BINANCE_API_KEY",
+    "secret": "YOUR_BINANCE_API_SECRET",
+    "ccxt_config": {},
+    "ccxt_async_config": {},
+    "pair_whitelist": [
+      "BTC/USDT",
+      "ETH/USDT",
+      "SOL/USDT",
+      "BNB/USDT",
+      "XRP/USDT"
+    ],
+    "pair_blacklist": []
+  },
+  "pairlists": [
+    {
+      "method": "StaticPairList"
+    }
+  ],
+  "api_server": {
+    "enabled": true,
+    "listen_ip_address": "0.0.0.0",
+    "listen_port": 8080,
+    "verbosity": "error",
+    "enable_openapi": false,
+    "jwt_secret_key": "CHANGE_ME_LONG_RANDOM_JWT_SECRET",
+    "ws_token": "CHANGE_ME_LONG_RANDOM_WS_TOKEN",
+    "CORS_origins": [],
+    "username": "freqtrade",
+    "password": "CHANGE_ME_PASSWORD"
+  },
+  "telegram": {
+    "enabled": false,
+    "token": "",
+    "chat_id": ""
+  },
+  "webhook": {
+    "enabled": false,
+    "url": "",
+    "format": "json"
+  },
+  "db_url": "sqlite:////freqtrade/user_data/tradesv3.sqlite",
+  "internals": {
+    "process_throttle_secs": 5
+  }
+}
