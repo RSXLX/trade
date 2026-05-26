@@ -38,7 +38,7 @@ for path in sorted(DATA_DIR.glob('*_USDT_USDT-5m-futures.feather')):
     usable_pairs += 1
 
 if not rows:
-    raise SystemExit('no usable daily data')
+    raise SystemExit('没有可用的日线数据')
 
 all_daily = pd.concat(rows, ignore_index=True)
 result = {}
@@ -49,6 +49,6 @@ for day, group in all_daily.groupby('day', sort=True):
     result[day] = ranked['pair'].tolist()
 
 OUT.write_text(json.dumps(result, separators=(',', ':')))
-print(f'wrote {OUT} with {len(result)} days from {usable_pairs} pairs')
+print(f'已写入 {OUT}，包含 {len(result)} 天，来源交易对数量：{usable_pairs}')
 for day in sorted(result)[-5:]:
     print(day, result[day])

@@ -279,7 +279,7 @@
         data: {
           labels: curve.map(p => p.time),
           datasets: [{
-            label: "Equity",
+            label: "权益",
             data: curve.map(p => p.equity),
             borderColor: "#38bdf8",
             backgroundColor: "rgba(56,189,248,.12)",
@@ -308,7 +308,7 @@
         data: {
           labels,
           datasets: [{
-            label: "Profit",
+            label: "收益",
             data: values,
             backgroundColor: values.map(v => v >= 0 ? "rgba(34,197,94,.75)" : "rgba(239,68,68,.75)")
           }]
@@ -367,7 +367,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "freqtrade_dashboard_template.json";
+      a.download = "freqtrade_本地看板数据模板.json";
       a.click();
       URL.revokeObjectURL(url);
     }

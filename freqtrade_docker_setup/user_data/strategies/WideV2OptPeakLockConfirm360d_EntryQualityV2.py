@@ -51,6 +51,8 @@ class WideV2OptPeakLockConfirm360d_EntryQualityV2(IStrategy):
     peak_lock_volume = DecimalParameter(1.00, 3.00, default=1.50, decimals=2, space="sell", optimize=True)
 
     _rankings = None
+    _live_top3_state = None
+    _live_top3_state_mtime = None
 
     @classmethod
     def _load_rankings(cls):
@@ -58,6 +60,20 @@ class WideV2OptPeakLockConfirm360d_EntryQualityV2(IStrategy):
             path = Path('/freqtrade/user_data/daily_top3_gainers_360d_with_heat_from_5m.json')
             cls._rankings = json.loads(path.read_text())
         return cls._rankings
+
+    @classmethod
+    def _load_live_top3_state(cls):
+        path = Path('/freqtrade/user_data/live_top3_pairs_state.json')
+        if not path.exists():
+            cls._live_top3_state = None
+            cls._live_top3_state_mtime = None
+            return {}
+
+        mtime = path.stat().st_mtime
+        if cls._live_top3_state is None or cls._live_top3_state_mtime != mtime:
+            cls._live_top3_state = json.loads(path.read_text())
+            cls._live_top3_state_mtime = mtime
+        return cls._live_top3_state
 
     def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
         dataframe["ema_9"] = ta.EMA(dataframe, timeperiod=9)
@@ -108,11 +124,36 @@ class WideV2OptPeakLockConfirm360d_EntryQualityV2(IStrategy):
         ).astype("int")
 
         rankings = self._load_rankings()
+        live_state = self._load_live_top3_state()
+        live_date = live_state.get("date")
+        live_pairs = set(live_state.get("pairs", []))
         pair = metadata["pair"]
         days = dataframe["date"].dt.strftime("%Y-%m-%d")
-        dataframe["is_daily_top3_gainer"] = days.map(lambda d: pair in rankings.get(d, {}).get("pairs", [])).astype("int")
-        dataframe["daily_third_change"] = days.map(lambda d: rankings.get(d, {}).get("third_change", 0.0)).astype("float")
-        dataframe["daily_top_change"] = days.map(lambda d: rankings.get(d, {}).get("top_change", 0.0)).astype("float")
+
+        def ranked_pairs_for_day(day):
+            if day == live_date:
+                return live_pairs
+            if day in rankings:
+                return rankings.get(day, {}).get("pairs", [])
+            return []
+
+        def third_change_for_day(day):
+            if day == live_date:
+                return live_state.get("third_change", 0.0)
+            if day in rankings:
+                return rankings.get(day, {}).get("third_change", 0.0)
+            return 0.0
+
+        def top_change_for_day(day):
+            if day == live_date:
+                return live_state.get("top_change", 0.0)
+            if day in rankings:
+                return rankings.get(day, {}).get("top_change", 0.0)
+            return 0.0
+
+        dataframe["is_daily_top3_gainer"] = days.map(lambda d: pair in ranked_pairs_for_day(d)).astype("int")
+        dataframe["daily_third_change"] = days.map(third_change_for_day).astype("float")
+        dataframe["daily_top_change"] = days.map(top_change_for_day).astype("float")
         return dataframe
 
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:

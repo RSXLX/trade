@@ -1,7 +1,7 @@
 services:
   freqtrade:
     image: freqtradeorg/freqtrade:stable
-    container_name: freqtrade-ui-bot
+    container_name: freqtrade-ui-bot-widev2
     restart: unless-stopped
     volumes:
       - ./user_data:/freqtrade/user_data
@@ -9,6 +9,6 @@ services:
       - "127.0.0.1:8080:8080"
     command: >
       trade
-      --config /freqtrade/user_data/config.json
-      --strategy AggressiveScalpPullback
-      --logfile /freqtrade/user_data/logs/freqtrade.log
+      --config ${FT_CONFIG:-/freqtrade/user_data/config_widev2_dryrun.json}
+      --strategy ${FT_STRATEGY:-WideV2OptPeakLockConfirm360d_EntryQualityV2}
+      --logfile ${FT_LOGFILE:-/freqtrade/user_data/logs/freqtrade_widev2.log}

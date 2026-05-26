@@ -48,6 +48,6 @@ for day, group in all_daily.groupby('day', sort=True):
     }
 
 OUT.write_text(json.dumps(result, separators=(',', ':')))
-print(f'wrote {OUT} with {len(result)} days')
+print(f'已写入 {OUT}，包含 {len(result)} 天')
 for day in sorted(result)[-5:]:
     print(day, result[day])

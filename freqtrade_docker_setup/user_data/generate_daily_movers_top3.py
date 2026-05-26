@@ -18,7 +18,7 @@ for path in sorted(DATA_DIR.glob('*_USDT_USDT-5m-futures.feather')):
     frames.append(df[['date', 'pair', 'daily_change']].dropna())
 
 if not frames:
-    raise SystemExit('no data')
+    raise SystemExit('没有可用数据')
 
 all_df = pd.concat(frames, ignore_index=True)
 all_df['date'] = pd.to_datetime(all_df['date'], utc=True).dt.strftime('%Y-%m-%dT%H:%M:%S')
@@ -34,4 +34,4 @@ for date, group in all_df.groupby('date', sort=True):
     }
 
 OUT.write_text(json.dumps(result, separators=(',', ':')))
-print(f'wrote {OUT} with {len(result)} timestamps from {len(frames)} pairs')
+print(f'已写入 {OUT}，包含 {len(result)} 个时间点，来源交易对数量：{len(frames)}')
